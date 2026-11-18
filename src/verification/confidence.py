@@ -6,6 +6,7 @@ import math
 from dataclasses import dataclass
 
 from src.retrieval.search import SearchHit
+from src.verification.calibrate import calibrate
 from src.verification.nli import VerificationResult
 
 # Tuned so Verified RAG cuts confident errors without abstaining on most correct answers.
@@ -20,6 +21,7 @@ class ConfidenceResult:
     retrieval: float
     citation_bonus: float
     accept: bool
+    calibrated: float = 0.0
 
     @property
     def reject(self) -> bool:
@@ -48,7 +50,9 @@ def score_confidence(
 
     Support signal is (1 - contradiction) so neutral span answers are not
     punished as harshly as clear contradictions. Accept when the verifier
-    marks the answer supported and the score clears the threshold.
+    marks the answer supported and the raw score clears the threshold.
+    `calibrated` is the probability that a raw answer with this score is an
+    exact match, fit on questions 101–300.
     """
     retrieval = _retrieval_strength(hits)
     citation_bonus = 1.0 if citations else 0.0
@@ -67,4 +71,5 @@ def score_confidence(
         retrieval=retrieval,
         citation_bonus=citation_bonus,
         accept=accept,
+        calibrated=calibrate(score),
     )

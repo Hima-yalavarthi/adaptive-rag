@@ -8,17 +8,16 @@ system returns an insufficient-evidence response instead of an unsupported answe
 **Author:** Hima Yalavarthi · **Type:** Individual project  
 **Repository:** https://github.com/Hima-yalavarthi/adaptive-rag
 
-## Architecture (planned)
+## Architecture
 
 ```text
 User Question
-  → Query Analysis
   → Semantic Retrieval
   → Reranking
   → LLM Answer Generation
   → Evidence Verification
   → Confidence Scoring
-  → Adaptive Retry  or  Final Answer + Evidence
+  → Adaptive Retry (rewrite + wider retrieval)  or  Final Answer + Evidence
 ```
 
 ## Comparison plan
@@ -29,22 +28,33 @@ User Question
 | Reranked RAG | Retrieve + rerank + generate |
 | Adaptive RAG | Above + verification, confidence, bounded retries |
 
-**Validation results** (dev set: 100 HotpotQA validation questions, 1 run at
-temperature 0, paired bootstrap 95% CI over questions). I claim a win only if
-the CI of Δ **excludes 0**. Full audit: [`docs/validation_audit.md`](docs/validation_audit.md).
+**Validation results.** Development numbers below are the first 100 validation
+questions. The final comparison is questions 301–500, after the confidence
+cutoff was checked on questions 101–300. One run, temperature 0. A win is
+claimed only if the paired bootstrap 95% CI of Δ **excludes 0**. Full audit:
+[`docs/validation_audit.md`](docs/validation_audit.md).
 
 ```text
-Retrieval recall@5 (Reranked)     = 0.72 [0.66, 0.77]
-  Δ vs. Standard RAG              = +0.12 [+0.07, +0.18]  · 1 run, n=100  (excludes 0)
+Held-out, questions 301–500, n=200, cutoff 0.20
+Confidently wrong (Adaptive)      = 0.36
+  Δ vs. Standard RAG              = −0.14 [−0.22, −0.07]  (excludes 0)
+  Δ vs. Verified RAG              = +0.03 [+0.01, +0.05]  (excludes 0; retry is worse)
 
-Confidently wrong (Verified RAG)  = 0.26 [0.18, 0.35]
-  Δ vs. Standard RAG              = −0.22 [−0.32, −0.13]  · 1 run, n=100  (excludes 0)
-
-Exact match (Reranked)            = 0.44 [0.34, 0.54]
-  Δ vs. Standard RAG              = +0.04 [−0.04, +0.12]  · 1 run, n=100  (includes 0; not claimed)
+Exact match (Adaptive)            = 0.21
+  Δ vs. Standard RAG              = −0.11 [−0.18, −0.05]  (excludes 0; worse)
+  Δ vs. Verified RAG              = +0.02 [0.00, +0.04]   (includes 0; not claimed)
 ```
 
-Reproduce: `python -m evaluation.compare evaluation/results/baseline_n100_k5.jsonl evaluation/results/reranked_n100_k5.jsonl`
+On the tuning slice, cutoffs from 0.20 through 0.60 made the same decisions,
+so the numeric cutoff is not what causes abstention. The NLI support check is.
+Retry does not beat verified RAG on the held-out questions.
+
+The raw confidence blend averaged about 0.79 while only 25% of final answers
+were exact. The number the system reports now is an isotonic map fit on
+questions 101–300. On held-out scored answers, calibration error falls from
+0.375 to 0.022, and the mean probability (0.42) matches the raw exact-match
+rate (0.41). Most raw scores map to that same 41%, because a higher raw
+score was not more often correct.
 
 ## Dataset overview
 
@@ -205,7 +215,8 @@ they are implemented.
 | Retrieval | `sentence-transformers`, `faiss-cpu`, `torch`, `scikit-learn` | embeddings + vector search |
 | Generation | `httpx` | calls to a local Ollama LLM server |
 | Testing | `pytest`, `pytest-cov` | automated tests |
-| Planned | `fastapi`, `uvicorn`, `pydantic`, `ragas` | backend service, RAGAS evaluation |
+| Web demo | `fastapi`, `uvicorn`, `pydantic` | local question page |
+| Planned | `ragas` | RAGAS evaluation |
 
 Postgres/`pgvector` is commented out in `requirements.txt` as an optional alternative to FAISS.
 
@@ -267,7 +278,7 @@ adaptive-rag/
 │   ├── verification/
 │   │   ├── nli.py              # cross-encoder NLI evidence check
 │   │   └── confidence.py       # confidence score + abstain threshold
-│   └── adaptive/               # planned (retry)
+│   └── adaptive/               # query rewrite before abstaining
 ├── docs/
 │   └── validation_audit.md     # Week 9/10 claim, split, leakage, CIs
 ├── evaluation/
@@ -315,7 +326,8 @@ adaptive-rag/
 | Baseline evaluation (100 questions) | Done |
 | Cross-encoder reranking + Reranked RAG evaluation | Done |
 | Evidence verification + confidence scoring | Done |
-| Adaptive retry, three-system comparison | Not started |
+| Adaptive retry before abstaining | Done |
+| Held-out comparison, questions 301–500 | Done |
 
 ### Step 1 — chunk HotpotQA contexts
 
@@ -520,4 +532,47 @@ What this shows:
   retry**: low confidence should retrieve more / rewrite the query before
   giving up.
 
-Next milestone: adaptive retry when confidence is low.
+### Step 8 — Adaptive RAG (retry before abstaining)
+
+`src/adaptive/rewrite.py` runs only when the verifier would abstain, or the
+model already said `insufficient evidence`. It searches again with the
+question plus the article titles already retrieved (and the rejected span
+answer, when it is not yes/no), over a wider candidate pool, then reranks
+and generates once more. The default limit is one retry. If that attempt is
+still unsupported, the system abstains.
+
+```bash
+python -m src.pipeline.baseline --index 3 --adaptive
+python -m evaluation.run_baseline --n 100 --adaptive
+```
+
+`--adaptive` turns on reranking and verification. `max_retries` defaults to 1.
+
+Held-out result, questions 301–500 (n = 200), cutoff frozen at 0.20:
+
+| Metric | Standard | Reranked | Verified | Adaptive |
+| --- | ---: | ---: | ---: | ---: |
+| Exact match | 32.0% | 36.5% | 19.5% | 21.0% |
+| Confidently wrong | 50.0% | 52.0% | 33.5% | 36.0% |
+| Recall at 5 | 61.3% | 75.1% | 75.1% | 75.7% |
+| Avg attempts | 1 | 1 | 1 | 1.47 |
+
+Adaptive RAG cuts confident errors versus standard RAG (Δ −0.14, 95% CI
+[−0.22, −0.07]). It does not beat verified RAG: exact match is not
+distinguishable (CI includes 0), and confident errors are slightly higher.
+
+### Step 9 — Calibrated confidence and the web demo
+
+`evaluation/fit_calibration.py` fits the map on
+`evaluation/results/verified_tune_s100_n200_k5.jsonl` and writes
+`src/verification/calibration.json`. Questions 301–500 are only used to
+measure the error afterward. The accept rule is unchanged.
+
+```bash
+python -m evaluation.fit_calibration
+python -m src.api
+```
+
+Open http://127.0.0.1:8000 . Ollama must already be running. The page shows
+the answer, the calibrated probability, and the evidence. The first question
+loads the models.

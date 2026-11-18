@@ -1,0 +1,70 @@
+{
+  "n": 200,
+  "metrics": {
+    "em": {
+      "a": 0.32,
+      "b": 0.21,
+      "diff": -0.11,
+      "ci95": [
+        -0.175,
+        -0.045
+      ],
+      "excludes_zero": true
+    },
+    "f1": {
+      "a": 0.4139,
+      "b": 0.3031,
+      "diff": -0.1108,
+      "ci95": [
+        -0.181,
+        -0.0437
+      ],
+      "excludes_zero": true
+    },
+    "retrieval_recall": {
+      "a": 0.6128,
+      "b": 0.7572,
+      "diff": 0.1443,
+      "ci95": [
+        0.1039,
+        0.1852
+      ],
+      "excludes_zero": true
+    },
+    "all_gold_retrieved": {
+      "a": 0.315,
+      "b": 0.525,
+      "diff": 0.21,
+      "ci95": [
+        0.145,
+        0.275
+      ],
+      "excludes_zero": true
+    },
+    "citation_precision": {
+      "a": 0.5381,
+      "b": 0.6148,
+      "diff": 0.0767,
+      "ci95": [
+        0.0098,
+        0.141
+      ],
+      "excludes_zero": true
+    },
+    "confidently_wrong": {
+      "a": 0.5,
+      "b": 0.36,
+      "diff": -0.14,
+      "ci95": [
+        -0.215,
+        -0.065
+      ],
+      "excludes_zero": true
+    }
+  },
+  "em_mcnemar": {
+    "b_wins": 14,
+    "b_losses": 36,
+    "p_value": 0.0026
+  }
+}

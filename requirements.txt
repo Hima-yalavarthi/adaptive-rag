@@ -23,10 +23,12 @@ httpx==0.28.1
 pytest==9.1.1
 pytest-cov==7.1.0
 
-# --- Planned stages (pin when implemented) ---
-fastapi>=0.110.0
-uvicorn[standard]>=0.27.0
-pydantic>=2.7.0
+# --- Web demo ---
+fastapi==0.121.2
+uvicorn==0.38.0
+pydantic==2.14.3
+
+# --- Planned (pin when implemented) ---
 ragas>=0.1.21
 
 # Optional later (only if switching from FAISS to Postgres/pgvector):

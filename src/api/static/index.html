@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Adaptive RAG</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1c1915;
+      --muted: #5c564c;
+      --line: #e4ddd2;
+      --paper: #f6f1e8;
+      --card: #fffdf8;
+      --accent: #9a3412;
+      --ok: #1f6b45;
+      --hold: #8a4b12;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif;
+      background: var(--paper);
+      color: var(--ink);
+    }
+    main { max-width: 760px; margin: 0 auto; padding: 48px 20px 80px; }
+    h1 { font-size: 2.4rem; font-weight: 600; letter-spacing: -0.03em; margin: 0 0 8px; }
+    .lede { color: var(--muted); font-size: 1.05rem; line-height: 1.5; margin: 0 0 28px; }
+    form { display: flex; gap: 10px; }
+    input {
+      flex: 1;
+      font: inherit;
+      font-size: 1.05rem;
+      padding: 14px 16px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--card);
+      color: var(--ink);
+    }
+    button, .chip {
+      font-family: "Avenir Next", "Segoe UI", sans-serif;
+      font-size: 0.95rem;
+      border: 0;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    button[type="submit"] {
+      background: var(--ink);
+      color: #fff;
+      padding: 0 18px;
+    }
+    button:disabled { opacity: 0.55; cursor: wait; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+    .chip {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid #e7cfc4;
+      padding: 8px 12px;
+      text-align: left;
+    }
+    #status { min-height: 1.4em; margin: 18px 0 0; color: var(--muted); }
+    article {
+      margin-top: 22px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 22px;
+    }
+    .label {
+      font-family: "Avenir Next", "Segoe UI", sans-serif;
+      font-size: 0.75rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 6px;
+    }
+    .answer { font-size: 1.7rem; margin: 0 0 8px; }
+    .hold { color: var(--hold); }
+    .meta { color: var(--muted); margin: 0 0 18px; }
+    .bar {
+      height: 8px;
+      background: #efe8dc;
+      border-radius: 99px;
+      overflow: hidden;
+      margin: 8px 0 10px;
+    }
+    .bar span { display: block; height: 100%; background: var(--ok); }
+    .note { margin: 0; line-height: 1.45; }
+    ul { list-style: none; padding: 0; margin: 8px 0 0; }
+    li { padding: 10px 0; border-top: 1px solid var(--line); line-height: 1.4; }
+    li strong { font-family: "Avenir Next", "Segoe UI", sans-serif; font-size: 0.85rem; }
+    .cited { color: var(--ok); }
+    .error { color: #9f1239; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Adaptive RAG</h1>
+    <p class="lede">Ask a question over the HotpotQA validation articles on this laptop. The system retrieves evidence, checks whether the answer is supported, and searches once more before it abstains.</p>
+    <form id="ask">
+      <input id="question" name="question" placeholder="Ask a question" autocomplete="off" required />
+      <button type="submit">Ask</button>
+    </form>
+    <div class="chips">
+      <button class="chip" type="button">What color clothing do people of the Netherlands wear during Oranjegekte or to celebrate the national holiday Koningsdag?</button>
+      <button class="chip" type="button">Which performance act has a higher instrument to person ratio, Badly Drawn Boy or Wolf Alice?</button>
+      <button class="chip" type="button">D1NZ is a series based on what oversteering technique?</button>
+    </div>
+    <p id="status"></p>
+    <article id="result" hidden></article>
+  </main>
+  <script>
+    const form = document.getElementById("ask");
+    const input = document.getElementById("question");
+    const status = document.getElementById("status");
+    const result = document.getElementById("result");
+    const submit = form.querySelector("button");
+
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        input.value = chip.textContent;
+        form.requestSubmit();
+      });
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const question = input.value.trim();
+      if (!question) return;
+      submit.disabled = true;
+      result.hidden = true;
+      status.className = "";
+      status.textContent = "Checking this question against the evidence. The first one loads the models and can take about a minute.";
+      try {
+        const response = await fetch("/api/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "The request failed.");
+        render(data);
+        status.textContent = "";
+      } catch (err) {
+        status.className = "error";
+        status.textContent = err.message;
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    function render(data) {
+      const live = data.confidence == null ? null : Math.round(data.confidence * 100);
+      const past = data.calibrated == null ? null : Math.round(data.calibrated * 100);
+      const check = (data.entailment == null)
+        ? ""
+        : ` Evidence check: entailment ${Math.round(data.entailment * 100)}%, contradiction ${Math.round(data.contradiction * 100)}%.`;
+      const chance = live == null
+        ? ""
+        : `<p class="label">Confidence for this answer</p>
+           <div class="bar"><span style="width:${live}%"></span></div>
+           <p class="note">${live}%, computed now from this question’s evidence, retrieval, and citations.${check}</p>
+           <p class="note">On questions 101–300, answers with this score were exactly right about ${past}% of the time.</p>`;
+      const evidence = (data.evidence || []).map((item) =>
+        `<li><strong class="${item.cited ? "cited" : ""}">${item.title}${item.cited ? " · cited" : ""}</strong><br>${item.text}</li>`
+      ).join("");
+      result.hidden = false;
+      result.innerHTML = `
+        <p class="label">${data.abstained ? "Abstained" : "Answer"}</p>
+        <p class="answer ${data.abstained ? "hold" : ""}">${escapeHtml(data.answer)}</p>
+        <p class="meta">${data.attempts} attempt${data.attempts === 1 ? "" : "s"} · ${data.seconds}s</p>
+        ${chance}
+        <p class="label" style="margin-top:18px">Evidence</p>
+        <ul>${evidence || "<li>No evidence returned.</li>"}</ul>`;
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      })[ch]);
+    }
+  </script>
+</body>
+</html>

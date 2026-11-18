@@ -40,17 +40,15 @@ which **includes 0**.
 | Split | Size | Use |
 | --- | --- | --- |
 | Train JSON | 2,000 | Index / development only. The LLM is **not** fine-tuned. |
-| Validation Q1–100 | 100 | **Development results** reported so far (this audit). |
-| Validation Q101–300 | 200 | **Tuning** (confidence threshold). Not used yet. |
-| Validation Q301–500 | 200 | **Held-out** final comparison. Untouched. |
+| Validation Q1–100 | 100 | Development results (October runs plus adaptive at cutoff 0.35). |
+| Validation Q101–300 | 200 | Tuning. Cutoffs 0.20–0.60 were identical, so 0.20 was frozen. |
+| Validation Q301–500 | 200 | Held-out comparison. Reported below. Untouched during tuning. |
 
 Train and validation example IDs do not overlap (see leakage test). Evaluation
 searches only that example’s context (HotpotQA distractor), not the train index.
 
-This split **does not yet fully support a final generalization claim**, because
-the 100-question numbers are from the development slice, and the confidence
-threshold (0.35) was chosen on those same questions. The held-out slice is
-reserved for the Nov 4 checkpoint.
+This split now supports the final comparison. The cutoff was chosen only on
+questions 101–300, and questions 301–500 were scored once at that frozen cutoff.
 
 ---
 
@@ -110,9 +108,14 @@ freezing the threshold on Q101–300.
 
 ## Q5 · Trust
 
-Confidence is **not calibrated**. Mean confidence on Verified RAG is **0.78**
-while exact match is **0.25**, so a high score does not mean the answer is
-usually right.
+The raw blend is **not** a probability. Mean raw confidence on Verified RAG
+is **0.78** while exact match is **0.25**. An isotonic map, fit only on
+questions 101–300, is what the system now reports. On held-out scored answers
+(n = 177) expected calibration error falls from **0.375** to **0.022**, and
+the mean reported probability is **0.42** against a raw exact-match rate of
+**0.41**. The map is nearly flat from a raw score of 0.46 to 0.96, so it
+does not rank which answers are right. Accept or abstain still follows the
+NLI support flag and the raw cutoff.
 
 The grader is an **NLI cross-encoder** (`cross-encoder/nli-deberta-v3-xsmall`),
 not an LLM-as-judge and not a person. I have **not** validated it against human
@@ -137,15 +140,32 @@ an answer when evidence actually exists.
 
 ## Q7 · Verdict
 
-**Biggest gap:** development-set reuse (threshold + reported metrics on the
-same 100 questions) and **uncalibrated** confidence.
+**Calibration:** the gap in the raw score is confirmed and the reported
+number is now a probability. On the development adaptive run the mean raw
+score is 0.79 while exact match is 0.25. Cutoffs from 0.20 to 0.60 never
+changed who was accepted, because every NLI-supported answer already scored
+at least about 0.67. The isotonic map (questions 101–300 only) cuts held-out
+calibration error from 0.375 to 0.022. It does not add a better abstain rule:
+across most of the range the calibrated value stays near 41%.
 
-**First fix, with date:** by **4 Nov 2026** (Progress Checkpoint), freeze the
-confidence threshold on validation **Q101–300**, then report EM, confidently
-wrong, and paired bootstrap CIs on held-out **Q301–500**. Do not retune on the
-held-out slice. Adaptive retry (more candidates / query rewrite before
-abstaining) is the product fix that should recover some of the EM lost to
-verification.
+**What was run:** questions 101–300 were used only to choose the cutoff.
+Every cutoff from 0.20 to 0.60 produced the same exact match (0.245) and the
+same confidently-wrong rate (0.33), because abstention follows the NLI support
+flag rather than the numeric cutoff. The tie rule kept 0.20. Questions
+301–500 were then scored once at that cutoff (n = 200):
+
+| | Standard | Reranked | Verified | Adaptive |
+| --- | ---: | ---: | ---: | ---: |
+| Exact match | 0.320 | 0.365 | 0.195 | 0.210 |
+| Confidently wrong | 0.500 | 0.520 | 0.335 | 0.360 |
+| Recall@5 | 0.613 | 0.751 | 0.751 | 0.757 |
+
+Adaptive versus standard, paired bootstrap 95% CI: confidently wrong
+−0.14 [−0.22, −0.07] (excludes 0); exact match −0.11 [−0.18, −0.05]
+(excludes 0, and the change is a loss). Adaptive versus verified: exact match
++0.015 [0.00, +0.035] (includes 0); confidently wrong +0.025 [+0.005, +0.050]
+(excludes 0, retry is slightly worse). One retry does not recover the exact
+match that verification gives up.
 
 ---
 

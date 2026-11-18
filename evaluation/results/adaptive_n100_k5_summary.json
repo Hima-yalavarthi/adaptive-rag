@@ -1,0 +1,59 @@
+{
+  "config": {
+    "system": "adaptive_rag",
+    "adaptive": true,
+    "max_retries": 1,
+    "split": "validation",
+    "scope": "example",
+    "start": 0,
+    "n": 100,
+    "top_k": 5,
+    "model": "llama3.2:3b",
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "reranker": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+    "candidate_k": 20,
+    "verifier": "cross-encoder/nli-deberta-v3-xsmall",
+    "confidence_threshold": 0.35
+  },
+  "n": 100,
+  "overall": {
+    "em": 0.25,
+    "f1": 0.3305,
+    "raw_em": 0.43,
+    "insufficient": 0.46,
+    "abstained_by_verifier": 0.38,
+    "confidently_wrong": 0.29,
+    "caught_wrong": 0.2,
+    "false_abstain": 0.18,
+    "retrieval_recall": 0.7223,
+    "all_gold_retrieved": 0.46,
+    "citation_precision": 0.6438,
+    "citation_recall": 0.4278,
+    "retrieval_s": 0.0715,
+    "rerank_s": 0.2895,
+    "generation_s": 2.3518,
+    "verify_s": 0.2456,
+    "attempts": 1.49,
+    "prompt_tokens": 560.17,
+    "completion_tokens": 26.18,
+    "confidence": 0.7898,
+    "entailment": 0.0711,
+    "contradiction": 0.3902
+  },
+  "by_type": {
+    "bridge": {
+      "n": 79,
+      "em": 0.2532,
+      "f1": 0.324,
+      "retrieval_recall": 0.6665,
+      "confidently_wrong": 0.3291
+    },
+    "comparison": {
+      "n": 21,
+      "em": 0.2381,
+      "f1": 0.3551,
+      "retrieval_recall": 0.9325,
+      "confidently_wrong": 0.1429
+    }
+  }
+}

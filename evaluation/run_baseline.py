@@ -1,4 +1,4 @@
-"""Evaluate Standard / Reranked / Verified RAG on HotpotQA validation questions.
+"""Evaluate Standard / Reranked / Verified / Adaptive RAG on HotpotQA validation questions.
 
 Uses the distractor setting: each question retrieves only from its own
 example's context. Writes per-question results and a summary to
@@ -63,9 +63,12 @@ def evaluate_example(rag: BaselineRAG, example: dict) -> dict:
         "rerank_s": result.rerank_s,
         "generation_s": result.generation_s,
         "verify_s": result.verify_s,
+        "attempts": result.attempts,
         "prompt_tokens": result.generated.prompt_tokens,
         "completion_tokens": result.generated.completion_tokens,
         "confidence": result.confidence.score if result.confidence else None,
+        "calibrated": result.confidence.calibrated if result.confidence else None,
+        "nli_supported": result.verification.supported if result.verification else None,
         "entailment": result.verification.entailment if result.verification else None,
         "contradiction": result.verification.contradiction if result.verification else None,
         # Reliability: confidently wrong = wrong final answer that is not an abstention.
@@ -95,6 +98,7 @@ METRICS = (
     "rerank_s",
     "generation_s",
     "verify_s",
+    "attempts",
     "prompt_tokens",
     "completion_tokens",
 )
@@ -123,7 +127,9 @@ def summarize(rows: list[dict]) -> dict:
 
 def print_summary(summary: dict, config: dict) -> None:
     o = summary["overall"]
-    if config.get("verifier"):
+    if config.get("adaptive"):
+        title = "Adaptive RAG"
+    elif config.get("verifier"):
         title = "Verified RAG"
     elif config.get("reranker"):
         title = "Reranked RAG"
@@ -147,6 +153,8 @@ def print_summary(summary: dict, config: dict) -> None:
         print(f"  Confidently wrong       {o['confidently_wrong']:.1%}")
         print(f"  Caught wrong answers    {o['caught_wrong']:.1%}")
         print(f"  False abstentions       {o['false_abstain']:.1%}")
+    if config.get("adaptive"):
+        print(f"  Avg attempts            {o['attempts']:.2f}")
         if "confidence" in o:
             print(f"  Avg confidence          {o['confidence']:.3f}")
     print(f"  Retrieval recall@{config['top_k']}      {o['retrieval_recall']:.1%}  (gold supporting sentences found)")
@@ -167,10 +175,22 @@ def print_summary(summary: dict, config: dict) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--n", type=int, default=100, help="Number of validation questions (default: 100).")
+    parser.add_argument(
+        "--start",
+        type=int,
+        default=0,
+        help="Skip this many validation questions first (0-based). Q101 is --start 100.",
+    )
     parser.add_argument("--top-k", type=int, default=5)
     parser.add_argument("--rerank", action="store_true", help="Rerank candidates with a cross-encoder.")
     parser.add_argument("--candidate-k", type=int, default=20, help="Candidates retrieved before reranking.")
     parser.add_argument("--verify", action="store_true", help="Verify answers with NLI and abstain if weak.")
+    parser.add_argument(
+        "--adaptive",
+        action="store_true",
+        help="Retry with a rewritten query and a wider pool before abstaining.",
+    )
+    parser.add_argument("--max-retries", type=int, default=1, help="Retry limit used with --adaptive.")
     parser.add_argument(
         "--confidence-threshold",
         type=float,
@@ -179,15 +199,22 @@ def main() -> None:
     )
     parser.add_argument("--name", default=None, help="Prefix for output files.")
     args = parser.parse_args()
+    if args.adaptive:
+        args.verify = True
+        args.rerank = True
     if args.name is None:
-        if args.verify:
+        if args.adaptive:
+            args.name = "adaptive"
+        elif args.verify:
             args.name = "verified"
         elif args.rerank:
             args.name = "reranked"
         else:
             args.name = "baseline"
 
-    examples = load_hotpotqa_local("validation")[: args.n]
+    examples = load_hotpotqa_local("validation")[args.start : args.start + args.n]
+    if not examples:
+        raise SystemExit(f"No validation questions at start={args.start} n={args.n}.")
     retriever = FaissRetriever(split="validation")
     generator = OllamaGenerator()
     reranker = CrossEncoderReranker() if args.rerank else None
@@ -200,15 +227,25 @@ def main() -> None:
         candidate_k=args.candidate_k,
         verifier=verifier,
         confidence_threshold=args.confidence_threshold,
+        max_retries=args.max_retries if args.adaptive else 0,
     )
 
     rows = [evaluate_example(rag, ex) for ex in tqdm(examples, desc="Evaluating")]
     config = {
         "system": (
-            "verified_rag" if verifier else "reranked_rag" if reranker else "standard_rag"
+            "adaptive_rag"
+            if args.adaptive
+            else "verified_rag"
+            if verifier
+            else "reranked_rag"
+            if reranker
+            else "standard_rag"
         ),
+        "adaptive": args.adaptive,
+        "max_retries": args.max_retries if args.adaptive else 0,
         "split": "validation",
         "scope": "example",
+        "start": args.start,
         "n": len(rows),
         "top_k": args.top_k,
         "model": generator.model,
@@ -221,8 +258,9 @@ def main() -> None:
     summary = {"config": config, **summarize(rows)}
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    per_question = RESULTS_DIR / f"{args.name}_n{len(rows)}_k{args.top_k}.jsonl"
-    summary_path = RESULTS_DIR / f"{args.name}_n{len(rows)}_k{args.top_k}_summary.json"
+    slice_tag = f"s{args.start}_" if args.start else ""
+    per_question = RESULTS_DIR / f"{args.name}_{slice_tag}n{len(rows)}_k{args.top_k}.jsonl"
+    summary_path = RESULTS_DIR / f"{args.name}_{slice_tag}n{len(rows)}_k{args.top_k}_summary.json"
     with per_question.open("w", encoding="utf-8") as f:
         for row in rows:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")

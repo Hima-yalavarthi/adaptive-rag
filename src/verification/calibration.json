@@ -1,0 +1,40 @@
+{
+  "method": "isotonic",
+  "fit_on": "HotpotQA validation questions 101-300, verified RAG",
+  "label": "raw exact match, before abstention",
+  "x": [
+    0.429755,
+    0.45833,
+    0.960473,
+    0.96081,
+    0.968296,
+    0.969453,
+    0.979261,
+    0.980787,
+    0.991346,
+    0.991359,
+    0.997602
+  ],
+  "y": [
+    0.0,
+    0.411765,
+    0.411765,
+    0.428571,
+    0.428571,
+    0.538462,
+    0.538462,
+    0.55,
+    0.55,
+    0.75,
+    0.75
+  ],
+  "tune_n": 181,
+  "tune_raw_em": 0.442,
+  "tune_ece_before": 0.3699,
+  "tune_ece_after": 0.0,
+  "heldout_n": 177,
+  "heldout_raw_em": 0.4124,
+  "heldout_ece_before": 0.3749,
+  "heldout_ece_after": 0.0224,
+  "heldout_mean_calibrated": 0.4212
+}
