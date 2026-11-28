@@ -8,6 +8,12 @@ system returns an insufficient-evidence response instead of an unsupported answe
 **Author:** Hima Yalavarthi · **Type:** Individual project  
 **Repository:** https://github.com/Hima-yalavarthi/adaptive-rag
 
+## Demo
+
+The recording below is the live page. It asks three questions. The first answer is orange at 99% confidence. A later question abstains at 33% confidence, with the evidence check at 92% contradiction.
+
+<video src="demo/adaptive_rag_demo.webm" controls width="900"></video>
+
 ## Architecture
 
 ```text
@@ -573,6 +579,6 @@ python -m evaluation.fit_calibration
 python -m src.api
 ```
 
-Open http://127.0.0.1:8000 . Ollama must already be running. The page shows
-the answer, the calibrated probability, and the evidence. The first question
-loads the models.
+The recorded demo is `demo/adaptive_rag_demo.webm`, shown at the top of this
+README. Ollama must already be running to record or run the page again. The
+first question loads the models.
