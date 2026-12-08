@@ -22,11 +22,13 @@ LABEL_NEUTRAL = 2
 
 
 class TripletScorer(Protocol):
+    """Model that scores one premise-hypothesis pair."""
     def predict(self, pairs: list[tuple[str, str]], **kwargs: Any) -> Any: ...
 
 
 @dataclass
 class VerificationResult:
+    """NLI support decision for one generated answer."""
     supported: bool
     entailment: float
     contradiction: float

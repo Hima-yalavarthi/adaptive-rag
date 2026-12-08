@@ -25,6 +25,7 @@ DEFAULT_MODEL = "llama3.2:3b"
 
 @dataclass
 class GeneratedAnswer:
+    """Parsed model answer, citations, and token counts."""
     answer: str
     citations: list[int]
     cited_chunks: list[dict[str, Any]] = field(default_factory=list)
@@ -58,6 +59,7 @@ def parse_answer(raw: str, num_chunks: int) -> tuple[str, list[int]]:
 
 
 class OllamaGenerator:
+    """Local Ollama client that returns a short cited answer."""
     def __init__(
         self,
         model: str | None = None,

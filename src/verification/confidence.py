@@ -15,6 +15,7 @@ DEFAULT_THRESHOLD = 0.35
 
 @dataclass
 class ConfidenceResult:
+    """Raw confidence, the cutoff, and the calibrated probability."""
     score: float
     threshold: float
     entailment: float

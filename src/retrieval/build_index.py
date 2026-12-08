@@ -19,6 +19,7 @@ DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
 
 def chunk_path(split: str) -> Path:
+    """Path to the JSONL chunks for a split."""
     return PROCESSED_DIR / f"hotpotqa_{split}_chunks.jsonl"
 
 
@@ -33,6 +34,7 @@ def index_paths(split: str) -> tuple[Path, Path, Path]:
 
 
 def load_chunks(split: str) -> list[dict]:
+    """Load sentence chunks for a split from data/processed."""
     path = chunk_path(split)
     if not path.exists():
         raise FileNotFoundError(
@@ -54,6 +56,7 @@ def embed_texts(
     texts: list[str],
     batch_size: int = 64,
 ) -> np.ndarray:
+    """Encode texts with a normalized sentence-transformer model."""
     vectors: list[np.ndarray] = []
     for start in tqdm(range(0, len(texts), batch_size), desc="Embedding"):
         batch = texts[start : start + batch_size]
@@ -73,6 +76,7 @@ def build_index(
     model_name: str = DEFAULT_MODEL,
     batch_size: int = 64,
 ) -> tuple[Path, Path, Path]:
+    """Embed a split and write a FAISS index plus metadata."""
     chunks = load_chunks(split)
     texts = [c["text"] for c in chunks]
 
@@ -115,6 +119,7 @@ def build_index(
 
 
 def main() -> None:
+    """Command-line entry point for building a FAISS index."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--split",

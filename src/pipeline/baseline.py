@@ -28,6 +28,7 @@ from src.verification.nli import NLIVerifier, VerificationResult
 
 @dataclass
 class RAGResult:
+    """One question's retrieval, answer, verification, and timing."""
     question: str
     answer: str
     citations: list[int]
@@ -50,6 +51,7 @@ class RAGResult:
 
 
 class BaselineRAG:
+    """Retrieve, rerank, generate, verify, and optionally retry once."""
     def __init__(
         self,
         retriever: FaissRetriever,
@@ -192,11 +194,13 @@ def _merge_hits(previous: list[SearchHit], fresh: list[SearchHit]) -> list[Searc
 
 
 def gold_facts(example: dict[str, Any]) -> set[tuple[str, int]]:
+    """Return gold supporting facts as (title, sentence id) pairs."""
     facts = example["supporting_facts"]
     return set(zip(facts["title"], facts["sent_id"]))
 
 
 def find_example(split: str, example_id: str | None, index: int | None) -> dict[str, Any]:
+    """Load one curated HotpotQA example by id or by index."""
     examples = load_hotpotqa_local(split)
     if example_id is not None:
         for ex in examples:
@@ -207,6 +211,7 @@ def find_example(split: str, example_id: str | None, index: int | None) -> dict[
 
 
 def print_result(result: RAGResult, example: dict[str, Any] | None) -> None:
+    """Print the answer, evidence, and gold comparison for the CLI."""
     gold = gold_facts(example) if example else set()
 
     print(f"Question: {result.question}")
@@ -249,6 +254,7 @@ def print_result(result: RAGResult, example: dict[str, Any] | None) -> None:
 
 
 def main() -> None:
+    """Command-line entry point for one question."""
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--question", help="Ask any question over the whole split.")

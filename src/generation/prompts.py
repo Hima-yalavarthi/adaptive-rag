@@ -35,4 +35,5 @@ def format_evidence(chunks: list[dict[str, Any]]) -> str:
 
 
 def build_user_prompt(question: str, chunks: list[dict[str, Any]]) -> str:
+    """Build the user message from numbered evidence and the question."""
     return f"Evidence:\n{format_evidence(chunks)}\n\nQuestion: {question}"

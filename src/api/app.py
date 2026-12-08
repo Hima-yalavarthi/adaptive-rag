@@ -21,6 +21,7 @@ app = FastAPI(title="Adaptive RAG")
 
 
 class AskRequest(BaseModel):
+    """Question submitted to the local demo."""
     question: str = Field(min_length=1, max_length=500)
 
 
@@ -49,11 +50,13 @@ def get_rag():
 
 @app.get("/")
 def index() -> FileResponse:
+    """Serve the demo page."""
     return FileResponse(STATIC / "index.html")
 
 
 @app.post("/api/ask")
 def ask(body: AskRequest) -> dict:
+    """Run adaptive RAG on one question and return JSON."""
     question = body.question.strip()
     if not question:
         raise HTTPException(status_code=400, detail="Enter a question.")

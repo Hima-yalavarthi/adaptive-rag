@@ -15,14 +15,17 @@ DEFAULT_RERANKER = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
 
 class PairScorer(Protocol):
+    """Model that scores question-sentence pairs."""
     def predict(self, pairs: list[tuple[str, str]], **kwargs: Any) -> Any: ...
 
 
 def rerank_text(chunk: dict[str, Any]) -> str:
+    """Format a chunk as 'title: sentence' for the reranker."""
     return f"{chunk['title']}: {chunk['text']}"
 
 
 class CrossEncoderReranker:
+    """Keep the top sentences by cross-encoder score."""
     def __init__(self, model_name: str = DEFAULT_RERANKER, model: PairScorer | None = None):
         self.model_name = model_name
         if model is None:

@@ -60,6 +60,7 @@ def load_hotpotqa_huggingface(split: str | None = None):
 
 
 def main() -> None:
+    """Command-line entry point for loading a HotpotQA split."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--source",

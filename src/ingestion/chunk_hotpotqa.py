@@ -73,6 +73,7 @@ def save_chunks(chunks: list[dict[str, Any]], split: str) -> Path:
 
 
 def main() -> None:
+    """Command-line entry point for sentence chunking."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--split",

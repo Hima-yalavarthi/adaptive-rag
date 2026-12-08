@@ -17,6 +17,7 @@ from src.retrieval.build_index import DEFAULT_MODEL, index_paths
 
 @dataclass
 class SearchHit:
+    """One retrieved sentence and its similarity score."""
     score: float
     chunk: dict
 
@@ -106,6 +107,7 @@ class FaissRetriever:
 
 
 def main() -> None:
+    """Command-line entry point for semantic search."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--split",
